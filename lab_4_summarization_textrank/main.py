@@ -138,7 +138,7 @@ class Sentence:
         if any(not isinstance(i, int) for i in encoded_sentence):
             raise IncorrectArgumentError('Incorrect input value')
 
-        self._encoded = encoded_sentence
+        self._encoded = tuple(encoded_sentence)
 
     def set_preprocessed(self, preprocessed_sentence: PreprocessedSentence) -> None:
         """
@@ -152,7 +152,7 @@ class Sentence:
         if any(not isinstance(s, str) for s in preprocessed_sentence):
             raise IncorrectArgumentError('Incorrect input value')
 
-        self._preprocessed = preprocessed_sentence
+        self._preprocessed = tuple(preprocessed_sentence)
 
 
 class SentencePreprocessor:
@@ -775,4 +775,4 @@ class TextRankSummarizer(NaiveSummarizer):
                 for vertex in vertices
             )
             if difference <= self._convergence_threshold:
-                break #не проходит последний тест
+                break
