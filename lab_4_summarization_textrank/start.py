@@ -8,7 +8,9 @@ from lab_4_summarization_textrank.main import (
     SentenceEncoder,
     SentencePreprocessor,
     TextGraph,
+    TextRankSummarizer,
 )
+
 
 def main() -> None:
     """
@@ -28,8 +30,6 @@ def main() -> None:
     punctuation = ('.', ',', '!', '?')
     sentence_preprocessor = SentencePreprocessor(stop_words, punctuation)
     preprocessed_sentences = sentence_preprocessor.get_sentences(text)
-    assert preprocessed_sentences, 'Preprocession failed'
-    print('Preprocessed sentences:', preprocessed_sentences)
 
     sentence_encoder = SentenceEncoder()
     sentence_encoder.encode_sentences(preprocessed_sentences)
@@ -38,7 +38,16 @@ def main() -> None:
     graph.build(preprocessed_sentences)
 
     summarizer = NaiveSummarizer(graph)
-    result = summarizer.summarize(5)
+    summary = summarizer.summarize(min(5, len(graph)))
+    print('===NaiveSummerizer===')
+    print(summary)
+
+    print('\n')
+
+    text_rank = TextRankSummarizer(graph)
+    text_rank.train()
+    result = text_rank.summarize(min(5, len(graph)))
+    print('===TextRankSummarizer===')
     print(result)
 
     assert result

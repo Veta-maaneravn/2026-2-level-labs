@@ -67,6 +67,9 @@ class Sentence:
             bool: True if both are Sentence instances with the same text and position,
               otherwise False.
         """
+        if not isinstance(other, Sentence):
+            raise IncorrectArgumentError('Incorrect input value')
+
         return (self._text, self._position) == (other._text, other._position)
 
     def __hash__(self) -> int:
@@ -85,7 +88,7 @@ class Sentence:
         Returns:
             str: String representation of the sentence.
         """
-        return f'Sentence(text={self._text}, position={self._position})'
+        return f"Sentence(text='{self._text}', position={self._position})"
 
     def get_encoded(self) -> EncodedSentence:
         """
@@ -189,7 +192,7 @@ class SentencePreprocessor:
         """
         return (
             f'SentencePreprocessor(stop_words={len(self._stop_words)}, '
-            f'punctuation={len(self._punctuation)}'
+            f'punctuation={len(self._punctuation)})'
         )
 
     def _clean_and_tokenize(self, text: str) -> tuple[str, ...]:
@@ -336,7 +339,7 @@ class SentenceEncoder:
         Returns:
             str: String representation of the encoder.
         """
-        return f'SentenceEncoder(vocabulary_size={len(self._word2id)}'
+        return f'SentenceEncoder(vocabulary_size={len(self._word2id)})'
 
     def _learn_indices(self, tokens: Sequence[str]) -> None:
         """
@@ -461,7 +464,7 @@ class TextGraph:
         index1 = self._vertices.index(vertex1)
         index2 = self._vertices.index(vertex2)
         self._matrix[index1][index2] = value
-        self._matrix[index2][index2] = value
+        self._matrix[index2][index1] = value
 
     def _add_vertex(self, vertex: Sentence) -> None:
         """
@@ -494,10 +497,8 @@ class TextGraph:
         for sentence in sentences:
             self._add_vertex(sentence)
 
-        for i in range(len(sentences)):
-            for j in range(i + 1, len(sentences)):
-                sentence1 = sentences[i]
-                sentence2 = sentences[j]
+        for i, sentence1 in enumerate(sentences):
+            for sentence2 in sentences[i + 1:]:
                 if sentence1 != sentence2:
                     self._add_edge(sentence1, sentence2)
 
@@ -556,7 +557,7 @@ class TextGraph:
         index1 = self._vertices.index(vertex1)
         index2 = self._vertices.index(vertex2)
 
-        return self._matrix[index1][index2]
+        return float(self._matrix[index1][index2])
 
     def get_top_n_sentences(self, n: int) -> tuple[Sentence, ...]:
         """
@@ -669,6 +670,11 @@ class TextRankSummarizer(NaiveSummarizer):
         Args:
             graph (TextGraph): Built graph of encoded sentences.
         """
+        super().__init__(graph)
+        self._damping_factor = 0.85
+        self._convergence_threshold = 0.0001
+        self._max_iter = 50
+        self._scores = {}
 
     def __len__(self) -> int:
         """
@@ -677,6 +683,7 @@ class TextRankSummarizer(NaiveSummarizer):
         Returns:
             int: Number of vertices in the graph.
         """
+        return len(self._scores)
 
     def __str__(self) -> str:
         """
@@ -685,6 +692,13 @@ class TextRankSummarizer(NaiveSummarizer):
         Returns:
             str: String representation of the TextRank summarizer.
         """
+        return (
+            f"TextRankSummarizer("
+            f"graph=TextGraph(vertices={len(self._scores)}), "
+            f"damping_factor={self._damping_factor}, "
+            f"convergence_threshold={self._convergence_threshold}, "
+            f"max_iter={self._max_iter})"
+        )
 
     def _get_top_n_sentences(self, n: int) -> tuple[Sentence, ...]:
         """
@@ -696,6 +710,18 @@ class TextRankSummarizer(NaiveSummarizer):
         Returns:
             tuple[Sentence, ...]: Top n sentences with the highest significance scores.
         """
+        if (not isinstance(n, int) or
+            isinstance(n, bool) or
+            n <= 0):
+            raise IncorrectArgumentError('Incorrect input argument')
+
+        sorted_scores = sorted(
+            self._scores.items(),
+            key=lambda x: x[1],
+            reverse=True
+        )
+
+        return tuple(sentence for sentence, _ in sorted_scores[:n])
 
     def _update_vertex_score(
         self,
@@ -711,8 +737,42 @@ class TextRankSummarizer(NaiveSummarizer):
             incidental_vertices (Sequence[Sentence]): Vertices related to the sentence.
             current_scores (dict[Sentence, float]): Current scores of all vertices.
         """
+        if (not isinstance(vertex, Sentence) or
+            not isinstance(incidental_vertices, (list, tuple)) or
+            not isinstance(current_scores, dict) or
+            not current_scores):
+            raise IncorrectArgumentError('Incorrect input argument')
+
+        score = 0.0
+        for v in incidental_vertices:
+            inout_score = self._graph.calculate_inout_score(v)
+            score += current_scores[v] / inout_score
+
+        new_weight = (1 - self._damping_factor) + self._damping_factor * score
+        self._scores[vertex] = new_weight
 
     def train(self) -> None:
         """
         Iteratively calculates significance scores for all vertices until convergence.
         """
+        vertices = self._graph.get_vertices()
+        for vertex in vertices:
+            self._scores[vertex] = 1.0
+
+        vertices = self._graph.get_vertices()
+        for _ in range(self._max_iter):
+            prev_scores = self._scores.copy()
+            for vertex in vertices:
+                similar_vertices = [
+                    v for v in vertices
+                    if v != vertex and
+                    self._graph.get_similarity_score(v, vertex) > 0
+                ]
+                self._update_vertex_score(vertex, similar_vertices, prev_scores)
+
+            difference = sum(
+                abs(self._scores[vertex] - prev_scores[vertex])
+                for vertex in vertices
+            )
+            if difference <= self._convergence_threshold:
+                break #не проходит последний тест
