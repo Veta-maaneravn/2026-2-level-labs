@@ -27,30 +27,6 @@ class IncorrectArgumentError(ValueError):
 class TextGraphError(IncorrectArgumentError):
     """Raised when an invalid graph operation or vertex lookup occurs."""
 
-
-def check_sequence_with_sentence(value: Sequence[Sentence]) -> None:
-        """
-        Checks whether the value is a sequence and all elements are Sentence.
-
-        Args:
-            value (Sequence[Sentence]): Sequence of Sentence.
-        """
-        if (not isinstance(value, (list, tuple)) or
-            not all(isinstance(s, Sentence) for s in value)):
-            raise IncorrectArgumentError('Incorrect input value')
-
-def check_sequence_with_str(value: Sequence[str]) -> None:
-    """
-    Checks whether the value is a sequence and all elements are str.
-
-    Args:
-        value (Sequence[str]): Sequence of str.
-    """
-    if (not isinstance(value, (list, tuple)) or
-        not all(isinstance(s, str) for s in value)):
-        raise IncorrectArgumentError('Incorrect input value')
-
-
 class Sentence:
     """
     An abstraction over a real-world sentence.
@@ -178,6 +154,27 @@ class Sentence:
 
         self._preprocessed = tuple(preprocessed_sentence)
 
+def check_sequence_with_sentence(value: Sequence[Sentence]) -> None:
+    """
+    Checks whether the value is a sequence and all elements are Sentence.
+
+    Args:
+        value (Sequence[Sentence]): Sequence of Sentence.
+    """
+    if (not isinstance(value, (list, tuple)) or
+        not all(isinstance(s, Sentence) for s in value)):
+        raise IncorrectArgumentError('Incorrect input value')
+
+def check_sequence_with_str(value: Sequence[str]) -> None:
+    """
+    Checks whether the value is a sequence and all elements are str.
+
+    Args:
+        value (Sequence[str]): Sequence of str.
+    """
+    if (not isinstance(value, (list, tuple)) or
+        not all(isinstance(s, str) for s in value)):
+        raise IncorrectArgumentError('Incorrect input value')
 
 class SentencePreprocessor:
     """
