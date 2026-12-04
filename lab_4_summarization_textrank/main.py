@@ -13,6 +13,7 @@ Summarize text using TextRank algorithm
 
 # pylint:disable=too-few-public-methods, unused-argument, super-init-not-called
 import re
+from itertools import product
 from typing import Sequence
 
 PreprocessedSentence = tuple[str, ...]
@@ -25,6 +26,29 @@ class IncorrectArgumentError(ValueError):
 
 class TextGraphError(IncorrectArgumentError):
     """Raised when an invalid graph operation or vertex lookup occurs."""
+
+
+def check_sequence_with_sentence(value: Sequence[Sentence]) -> None:
+        """
+        Checks whether the value is a sequence and all elements are Sentence.
+
+        Args:
+            value (Sequence[Sentence]): Sequence of Sentence.
+        """
+        if (not isinstance(value, (list, tuple)) or
+            not all(isinstance(s, Sentence) for s in value)):
+            raise IncorrectArgumentError('Incorrect input value')
+
+def check_sequence_with_str(value: Sequence[str]) -> None:
+    """
+    Checks whether the value is a sequence and all elements are str.
+
+    Args:
+        value (Sequence[str]): Sequence of str.
+    """
+    if (not isinstance(value, (list, tuple)) or
+        not all(isinstance(s, str) for s in value)):
+        raise IncorrectArgumentError('Incorrect input value')
 
 
 class Sentence:
@@ -172,13 +196,8 @@ class SentencePreprocessor:
             stop_words (Sequence[str]): Insignificant words to remove from tokens.
             punctuation (Sequence[str]): Punctuation symbols to remove during text cleaning.
         """
-        if (not isinstance(stop_words, (list, tuple)) or
-            not isinstance(punctuation, (list, tuple))):
-            raise IncorrectArgumentError('Incorrect input value')
-        if not all(isinstance(s, str) for s in stop_words):
-            raise IncorrectArgumentError
-        if not all(isinstance(p, str) for p in punctuation):
-            raise IncorrectArgumentError('Incorrect input value')
+        check_sequence_with_str(stop_words)
+        check_sequence_with_str(punctuation)
 
         self._stop_words = stop_words
         self._punctuation = punctuation
@@ -225,10 +244,7 @@ class SentencePreprocessor:
         Args:
             sentences (Sequence[Sentence]): Sequence of sentences to preprocess.
         """
-        if not isinstance(sentences, (list, tuple)):
-            raise IncorrectArgumentError('Incorrect input value')
-        if not all(isinstance(s, Sentence) for s in sentences):
-            raise IncorrectArgumentError('Incorrect input value')
+        check_sequence_with_sentence(sentences)
 
         for sentence in sentences:
             text = sentence.get_text()
@@ -245,10 +261,7 @@ class SentencePreprocessor:
         Returns:
             tuple[str, ...]: Sequence of tokens without stop words.
         """
-        if not isinstance(tokens, (tuple, list)):
-            raise IncorrectArgumentError('Incorrect input value')
-        if any(not isinstance(s, str) for s in tokens):
-            raise IncorrectArgumentError('Incorrect input value')
+        check_sequence_with_str(tokens)
 
         without_stop_words = []
         for token in tokens:
@@ -314,6 +327,7 @@ class SentencePreprocessor:
 
         return self._remove_stop_words(tokenized)
 
+
 class SentenceEncoder:
     """
     A class to encode string sequences into matching integer sequences.
@@ -348,10 +362,7 @@ class SentenceEncoder:
         Args:
             tokens (Sequence[str]): Sequence of string tokens.
         """
-        if not isinstance(tokens, tuple):
-            raise IncorrectArgumentError('Incorrect input argument')
-        if any(not isinstance(s, str) for s in tokens):
-            raise IncorrectArgumentError('Incorrect input argument')
+        check_sequence_with_str(tokens)
 
         for token in tokens:
             if token not in self._word2id:
@@ -366,10 +377,7 @@ class SentenceEncoder:
         Args:
             sentences (Sequence[Sentence]): Sequence of sentences to encode.
         """
-        if not isinstance(sentences, (list, tuple)):
-            raise IncorrectArgumentError('Incorrect input argument')
-        if any(not isinstance(s, Sentence) for s in sentences):
-            raise IncorrectArgumentError('Incorrect input argument')
+        check_sequence_with_sentence(sentences)
 
         for sentence in sentences:
             actual = sentence.get_preprocessed()
@@ -489,18 +497,14 @@ class TextGraph:
         Args:
             sentences (Sequence[Sentence]): Sequence of sentences to add.
         """
-        if (not isinstance(sentences, (list, tuple)) or
-            len(sentences) == 0 or
-            not all(isinstance(s, Sentence) for s in sentences)):
-            raise IncorrectArgumentError('Incorrect input argument')
+        check_sequence_with_sentence(sentences)
 
         for sentence in sentences:
             self._add_vertex(sentence)
 
-        for i, sentence1 in enumerate(sentences):
-            for sentence2 in sentences[i + 1:]:
-                if sentence1 != sentence2:
-                    self._add_edge(sentence1, sentence2)
+        for sentence1, sentence2 in product(sentences, repeat=2):
+            if sentence1 != sentence2:
+                self._add_edge(sentence1, sentence2)
 
     def calculate_inout_score(self, vertex: Sentence) -> int:
         """
